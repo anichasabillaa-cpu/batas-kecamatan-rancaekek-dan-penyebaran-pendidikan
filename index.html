@@ -1,0 +1,542 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Persebaran Pendidikan Kecamatan Rancaekek</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #14532d;
+            color: white;
+            padding: 22px;
+            text-align: center;
+        }
+
+        header h2 {
+            margin: 0 0 8px;
+        }
+
+        header p {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .container {
+            padding: 18px;
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        .statistics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        .stat-card h3 {
+            margin: 0;
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        .stat-card p {
+            margin: 10px 0 0;
+            font-size: 27px;
+            font-weight: bold;
+            color: #15803d;
+        }
+
+        .panel {
+            background: white;
+            padding: 16px;
+            border-radius: 10px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        .filter {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        select, button {
+            padding: 10px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+        }
+
+        button {
+            background: #15803d;
+            color: white;
+            border: none;
+        }
+
+        button:hover {
+            background: #166534;
+        }
+
+        #map {
+            height: 570px;
+            width: 100%;
+            border-radius: 10px;
+            z-index: 1;
+        }
+
+        .legend {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .loading {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .source {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 15px;
+            line-height: 1.7;
+        }
+
+        @media(max-width: 650px) {
+            .statistics {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            #map {
+                height: 450px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>PETA PERSEBARAN PENDIDIKAN</h2>
+    <p>Kecamatan Rancaekek, Kabupaten Bandung, Jawa Barat</p>
+</header>
+
+<div class="container">
+
+    <!-- Statistik -->
+    <div class="statistics">
+
+        <div class="stat-card">
+            <h3>Total Sekolah Terpetakan</h3>
+            <p id="total">0</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>SD / MI</h3>
+            <p id="sd">0</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>SMP / MTs</h3>
+            <p id="smp">0</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>SMA / SMK / MA</h3>
+            <p id="sma">0</p>
+        </div>
+
+    </div>
+
+    <!-- Filter -->
+    <div class="panel">
+
+        <h3>Filter Persebaran Sekolah</h3>
+
+        <div class="filter">
+
+            <select id="filter">
+                <option value="semua">Semua Jenjang Pendidikan</option>
+                <option value="sd">SD / MI</option>
+                <option value="smp">SMP / MTs</option>
+                <option value="sma">SMA / SMK / MA</option>
+                <option value="tk">TK / PAUD</option>
+            </select>
+
+            <button onclick="loadData()">
+                Muat Ulang Data
+            </button>
+
+            <button onclick="map.fitBounds(districtLayer.getBounds())">
+                Fokus Batas Kecamatan
+            </button>
+
+        </div>
+
+        <div id="status" class="loading">
+            Memuat data wilayah dan sekolah...
+        </div>
+
+    </div>
+
+    <!-- Peta -->
+    <div class="panel">
+
+        <h3>Peta Batas Kecamatan dan Persebaran Sekolah</h3>
+
+        <div id="map"></div>
+
+        <div class="legend">
+            <span><i class="dot" style="background:#2563eb"></i>SD / MI</span>
+            <span><i class="dot" style="background:#eab308"></i>SMP / MTs</span>
+            <span><i class="dot" style="background:#dc2626"></i>SMA / SMK / MA</span>
+            <span><i class="dot" style="background:#9333ea"></i>TK / PAUD</span>
+        </div>
+
+    </div>
+
+    <div class="panel">
+        <h3>Informasi Wilayah</h3>
+        <p>
+            Kecamatan Rancaekek merupakan salah satu kecamatan
+            di Kabupaten Bandung, Provinsi Jawa Barat.
+            Peta ini digunakan untuk menggambarkan batas wilayah
+            administrasi dan persebaran fasilitas pendidikan.
+        </p>
+
+        <p>
+            Wilayah administrasi terdiri atas 14 desa/kelurahan.
+        </p>
+
+        <div class="source">
+            Sumber batas wilayah dan lokasi sekolah:
+            OpenStreetMap dan Nominatim.
+            Data sekolah bersifat dinamis dan mengikuti
+            kelengkapan data peta OpenStreetMap.
+        </div>
+    </div>
+
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    // Membuat peta
+    const map = L.map('map').setView([-6.97, 107.76], 12);
+
+    // Basemap
+    L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        }
+    ).addTo(map);
+
+    // Layer batas kecamatan
+    let districtLayer = L.geoJSON(null, {
+        style: {
+            color: '#15803d',
+            weight: 3,
+            fillColor: '#86efac',
+            fillOpacity: 0.18
+        }
+    }).addTo(map);
+
+    // Layer sekolah
+    let schoolLayer = L.layerGroup().addTo(map);
+
+    let schoolData = [];
+
+    // Warna jenjang
+    const colors = {
+        sd: '#2563eb',
+        smp: '#eab308',
+        sma: '#dc2626',
+        tk: '#9333ea'
+    };
+
+    // Mengambil data batas wilayah
+    async function loadBoundary() {
+
+        const url =
+        'https://nominatim.openstreetmap.org/search?' +
+        'format=jsonv2' +
+        '&q=Kecamatan%20Rancaekek%2C%20Kabupaten%20Bandung%2C%20Jawa%20Barat' +
+        '&polygon_geojson=1&limit=10';
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error('Gagal mengambil batas wilayah');
+        }
+
+        const results = await response.json();
+
+        // Cari objek batas administrasi berupa relasi OSM
+        const district = results.find(item =>
+            item.osm_type === 'relation' &&
+            item.geojson &&
+            item.geojson.type
+        );
+
+        if (!district) {
+            throw new Error('Batas kecamatan tidak ditemukan');
+        }
+
+        districtLayer.clearLayers();
+
+        districtLayer.addData({
+            type: 'Feature',
+            properties: {
+                name: 'Kecamatan Rancaekek'
+            },
+            geometry: district.geojson
+        });
+
+        map.fitBounds(districtLayer.getBounds());
+
+        return Number(district.osm_id) + 3600000000;
+    }
+
+    // Kategori sekolah
+    function getCategory(tags) {
+
+        const name = (
+            (tags.name || '') + ' ' +
+            (tags['operator:type'] || '')
+        ).toLowerCase();
+
+        if (
+            tags.amenity === 'kindergarten' ||
+            /tk |paud|taman kanak/.test(name)
+        ) return 'tk';
+
+        if (/sma|smk|madrasah aliyah|ma /.test(name))
+            return 'sma';
+
+        if (/smp|mts|madrasah tsanawiyah/.test(name))
+            return 'smp';
+
+        if (/sd |sdn|mi |madrasah ibtidaiyah/.test(name))
+            return 'sd';
+
+        // Fallback jika nama sekolah tidak menunjukkan jenjang
+        return 'sd';
+    }
+
+    // Mengambil data sekolah dari Overpass API
+    async function loadSchools(areaId) {
+
+        const query = `
+        [out:json][timeout:60];
+
+        area(${areaId})->.searchArea;
+
+        (
+          nwr["amenity"="school"](area.searchArea);
+          nwr["amenity"="kindergarten"](area.searchArea);
+          nwr["building"="school"](area.searchArea);
+        );
+
+        out center tags;
+        `;
+
+        const response = await fetch(
+            'https://overpass-api.de/api/interpreter',
+            {
+                method: 'POST',
+                body: 'data=' + encodeURIComponent(query)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error('Gagal mengambil data sekolah');
+        }
+
+        const data = await response.json();
+
+        schoolData = data.elements.map(item => {
+
+            const lat = item.lat ?? item.center?.lat;
+            const lon = item.lon ?? item.center?.lon;
+
+            if (lat == null || lon == null) return null;
+
+            return {
+                name: item.tags.name || 'Nama sekolah tidak tersedia',
+                lat: lat,
+                lon: lon,
+                category: getCategory(item.tags),
+                address:
+                    item.tags['addr:full'] ||
+                    item.tags['addr:street'] ||
+                    'Alamat belum tersedia',
+                operator:
+                    item.tags['operator:type'] || 'Tidak diketahui'
+            };
+
+        }).filter(Boolean);
+
+        // Menghindari duplikasi koordinat
+        const unique = new Map();
+
+        schoolData.forEach(school => {
+            const key = school.lat + ',' + school.lon;
+
+            if (!unique.has(key)) {
+                unique.set(key, school);
+            }
+        });
+
+        schoolData = [...unique.values()];
+
+        showSchools();
+    }
+
+    // Menampilkan marker sekolah
+    function showSchools() {
+
+        schoolLayer.clearLayers();
+
+        const filter = document.getElementById('filter').value;
+
+        let counts = {
+            sd: 0,
+            smp: 0,
+            sma: 0,
+            tk: 0
+        };
+
+        schoolData.forEach(school => {
+
+            counts[school.category]++;
+
+            if (
+                filter !== 'semua' &&
+                filter !== school.category
+            ) return;
+
+            const marker = L.circleMarker(
+                [school.lat, school.lon],
+                {
+                    radius: 7,
+                    color: '#ffffff',
+                    weight: 1.5,
+                    fillColor: colors[school.category],
+                    fillOpacity: 0.9
+                }
+            );
+
+            marker.bindPopup(`
+                <b>${escapeHTML(school.name)}</b><br>
+                Jenjang: ${school.category.toUpperCase()}<br>
+                Alamat: ${escapeHTML(school.address)}<br>
+                Status operator: ${escapeHTML(school.operator)}
+            `);
+
+            marker.addTo(schoolLayer);
+
+        });
+
+        document.getElementById('total').innerText =
+            schoolData.length;
+
+        document.getElementById('sd').innerText =
+            counts.sd;
+
+        document.getElementById('smp').innerText =
+            counts.smp;
+
+        document.getElementById('sma').innerText =
+            counts.sma;
+
+        document.getElementById('status').innerText =
+            'Berhasil memuat ' + schoolData.length +
+            ' lokasi sekolah yang terpetakan.';
+    }
+
+    // Mencegah teks data menjadi HTML
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[char]);
+    }
+
+    // Memuat ulang semua data
+    async function loadData() {
+
+        document.getElementById('status').innerText =
+            'Sedang mengambil data...';
+
+        try {
+
+            const areaId = await loadBoundary();
+
+            await loadSchools(areaId);
+
+        } catch (error) {
+
+            document.getElementById('status').innerText =
+                'Terjadi kesalahan: ' + error.message +
+                '. Silakan coba beberapa saat lagi.';
+
+            console.error(error);
+        }
+    }
+
+    // Event filter
+    document.getElementById('filter')
+        .addEventListener('change', showSchools);
+
+    // Jalankan
+    loadData();
+
+</script>
+
+</body>
+</html>
